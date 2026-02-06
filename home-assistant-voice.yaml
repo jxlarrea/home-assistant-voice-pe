@@ -38,7 +38,7 @@ esphome:
   name: home-assistant-voice
   friendly_name: Home Assistant Voice
   name_add_mac_suffix: true
-  min_version: 2026.1.0
+  min_version: 2025.12.0
   on_boot:
     priority: 375
     then:
@@ -62,7 +62,7 @@ esp32:
   flash_size: 16MB
   framework:
     type: esp-idf
-    version: recommended
+    version: 5.5.1
     sdkconfig_options:
       CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
       CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"
@@ -179,6 +179,16 @@ globals:
     type: bool
     restore_value: no
     initial_value: 'false'
+  # openWakeWord support: Selected wake word engine
+  - id: wake_word_engine
+    type: std::string
+    restore_value: true
+    initial_value: '"micro_wake_word"'
+  # LED brightness level (0.0 to 1.0), default 20%
+  - id: led_brightness_level
+    type: float
+    restore_value: true
+    initial_value: '0.20'
 
 switch:
   # This is the master mute switch. It is exposed to Home Assistant. The user can only turn it on and off if the hardware switch is off. (The hardware switch overrides the software one)
@@ -753,7 +763,7 @@ light:
               auto led_ring_cv = id(led_ring).current_values;
               auto va_leds_call = id(voice_assistant_leds).make_call();
               va_leds_call.from_light_color_values(led_ring_cv);
-              va_leds_call.set_brightness( min ( max( id(led_ring).current_values.get_brightness() , 0.2f ) + 0.1f , 1.0f ) );
+              va_leds_call.set_brightness( min(id(led_brightness_level) + 0.1f, 1.0f) );
               va_leds_call.set_state(true);
               va_leds_call.perform();
             }
@@ -941,7 +951,7 @@ light:
     restore_mode: RESTORE_DEFAULT_OFF
     initial_state:
       color_mode: rgb
-      brightness: 66%
+      brightness: 20%
       red: 9.4%
       green: 73.3%
       blue: 94.9%
@@ -1081,7 +1091,7 @@ script:
   - id: control_leds_voice_kit_startup_failed
     then:
       - light.turn_on:
-          brightness: 40%
+          brightness: !lambda return max(id(led_brightness_level), 0.1f);
           red: 0%
           green: 0%
           blue: 0%
@@ -1093,7 +1103,7 @@ script:
   - id: control_leds_improv_ble_state
     then:
       - light.turn_on:
-          brightness: 66%
+          brightness: !lambda return max(id(led_brightness_level), 0.1f);
           red: 100%
           green: 89%
           blue: 71%
@@ -1109,7 +1119,7 @@ script:
             wifi.connected:
           then:
             - light.turn_on:
-                brightness: 66%
+                brightness: !lambda return max(id(led_brightness_level), 0.1f);
                 red: 9.4%
                 green: 73.3%
                 blue: 94.9%
@@ -1117,7 +1127,7 @@ script:
                 effect: "Twinkle"
           else:
             - light.turn_on:
-                brightness: 66%
+                brightness: !lambda return max(id(led_brightness_level), 0.1f);
                 red: 100%
                 green: 89%
                 blue: 71%
@@ -1129,7 +1139,7 @@ script:
   - id: control_leds_no_ha_connection_state
     then:
       - light.turn_on:
-          brightness: 66%
+          brightness: !lambda return max(id(led_brightness_level), 0.1f);
           red: 1
           green: 0
           blue: 0
@@ -1152,7 +1162,7 @@ script:
   - id: control_leds_voice_assistant_waiting_for_command_phase
     then:
       - light.turn_on:
-          brightness: !lambda return max( id(led_ring).current_values.get_brightness() , 0.2f );
+          brightness: !lambda return id(led_brightness_level);
           id: voice_assistant_leds
           effect: "Waiting for Command"
 
@@ -1161,7 +1171,7 @@ script:
   - id: control_leds_voice_assistant_listening_for_command_phase
     then:
       - light.turn_on:
-          brightness: !lambda return max( id(led_ring).current_values.get_brightness() , 0.2f );
+          brightness: !lambda return id(led_brightness_level);
           id: voice_assistant_leds
           effect: "Listening For Command"
 
@@ -1170,7 +1180,7 @@ script:
   - id: control_leds_voice_assistant_thinking_phase
     then:
       - light.turn_on:
-          brightness: !lambda return max( id(led_ring).current_values.get_brightness() , 0.2f );
+          brightness: !lambda return id(led_brightness_level);
           id: voice_assistant_leds
           effect: "Thinking"
 
@@ -1179,7 +1189,7 @@ script:
   - id: control_leds_voice_assistant_replying_phase
     then:
       - light.turn_on:
-          brightness: !lambda return max( id(led_ring).current_values.get_brightness() , 0.2f );
+          brightness: !lambda return id(led_brightness_level);
           id: voice_assistant_leds
           effect: "Replying"
 
@@ -1188,7 +1198,7 @@ script:
   - id: control_leds_voice_assistant_error_phase
     then:
       - light.turn_on:
-          brightness: !lambda return min ( max( id(led_ring).current_values.get_brightness() , 0.2f ) + 0.1f , 1.0f );
+          brightness: !lambda return min(id(led_brightness_level) + 0.1f, 1.0f);
           red: 1
           green: 0
           blue: 0
@@ -1200,7 +1210,7 @@ script:
   - id: control_leds_muted_or_silent
     then:
       - light.turn_on:
-          brightness: !lambda return max( id(led_ring).current_values.get_brightness() , 0.2f );
+          brightness: !lambda return id(led_brightness_level);
           id: voice_assistant_leds
           effect: "Muted or Silent"
 
@@ -1208,7 +1218,7 @@ script:
   - id: control_leds_voice_assistant_not_ready_phase
     then:
       - light.turn_on:
-          brightness: 66%
+          brightness: !lambda return max(id(led_brightness_level), 0.1f);
           red: 1
           green: 0
           blue: 0
@@ -1220,7 +1230,7 @@ script:
   - id: control_leds_dial_touched
     then:
       - light.turn_on:
-          brightness: !lambda return max( id(led_ring).current_values.get_brightness() , 0.2f );
+          brightness: !lambda return id(led_brightness_level);
           id: voice_assistant_leds
           effect: "Volume Display"
 
@@ -1229,7 +1239,7 @@ script:
   - id: control_leds_jack_unplugged_recently
     then:
       - light.turn_on:
-          brightness: !lambda return max( id(led_ring).current_values.get_brightness() , 0.2f );
+          brightness: !lambda return id(led_brightness_level);
           id: voice_assistant_leds
           effect: "Jack Unplugged"
 
@@ -1238,7 +1248,7 @@ script:
   - id: control_leds_jack_plugged_recently
     then:
       - light.turn_on:
-          brightness: !lambda return max( id(led_ring).current_values.get_brightness() , 0.2f );
+          brightness: !lambda return id(led_brightness_level);
           id: voice_assistant_leds
           effect: "Jack Plugged"
 
@@ -1247,7 +1257,7 @@ script:
   - id: control_leds_center_button_touched
     then:
       - light.turn_on:
-          brightness: !lambda return min ( max( id(led_ring).current_values.get_brightness() , 0.2f ) + 0.1f , 1.0f );
+          brightness: !lambda return min(id(led_brightness_level) + 0.1f, 1.0f);
           id: voice_assistant_leds
           effect: "Center Button Touched"
 
@@ -1256,7 +1266,7 @@ script:
   - id: control_leds_timer_ringing
     then:
       - light.turn_on:
-          brightness: !lambda return min ( max( id(led_ring).current_values.get_brightness() , 0.2f ) + 0.1f , 1.0f );
+          brightness: !lambda return min(id(led_brightness_level) + 0.1f, 1.0f);
           id: voice_assistant_leds
           effect: "Timer Ring"
 
@@ -1265,7 +1275,7 @@ script:
   - id: control_leds_timer_ticking
     then:
       - light.turn_on:
-          brightness: !lambda return max( id(led_ring).current_values.get_brightness() , 0.2f );
+          brightness: !lambda return id(led_brightness_level);
           id: voice_assistant_leds
           effect: "Timer tick"
 
@@ -1672,19 +1682,19 @@ external_components:
       # https://github.com/esphome/esphome/pull/12253
       type: git
       url: https://github.com/esphome/esphome
-      ref: 7f34908569650e5a8b8c83e6bf89fea561218880
+      ref: 0fe230114c80b6d3378f04c777baadee178e40ad
     components: [mixer]
   - source:
       # https://github.com/esphome/esphome/pull/12254
       type: git
       url: https://github.com/esphome/esphome
-      ref: 6006b896a691ad38d8045ac67564c168973d1a1d
+      ref: 1ab4b990092ae063a16cb1511a188c536fdb336e
     components: [resampler]
   - source:
       # https://github.com/esphome/esphome/pull/12256
       type: git
       url: https://github.com/esphome/esphome
-      ref: 9148832ea4e54907bad71a24d4ced1ce6c862433
+      ref: 047ba60f01af84513f8d5aabaa2a53074facee8f
     components: [audio]
   - source:
       # https://github.com/esphome/esphome/pull/12258
@@ -1696,13 +1706,13 @@ external_components:
       # https://github.com/esphome/esphome/pull/12284
       type: git
       url: https://github.com/esphome/esphome
-      ref: a6c0a861a014e64c67d46115eba8e5370777b80a
+      ref: aef3a4afd9c7186751fc9d097742325b3390572f
     components: [mdns, sendspin]
   - source:
       # https://github.com/esphome/esphome/pull/12429
       type: git
       url: https://github.com/esphome/esphome
-      ref: 928204066ce0082404573ea1c6a0b58aeebbd7c6
+      ref: f5c1a8111df78e32d07d7a7bb800018808cdc0e7
     refresh: 0s
     components: [file, http_request, media_source, speaker_source]
 
@@ -1803,6 +1813,76 @@ select:
           id(hey_mycroft).set_probability_cutoff(237);  // 0.93 -> 1.878 FAPH on DipCo
         }
 
+  # openWakeWord: Toggle between on-device microWakeWord and server-side openWakeWord
+  - platform: template
+    name: "Wake Word Engine"
+    id: wake_word_engine_select
+    options:
+      - "micro_wake_word"
+      - "open_wake_word"
+    restore_value: true
+    initial_option: "micro_wake_word"
+    entity_category: config
+    optimistic: true
+    on_value:
+      then:
+        - lambda: |-
+            id(wake_word_engine) = x;
+        - logger.log:
+            format: "Wake word engine changed to: %s"
+            args: [x.c_str()]
+            level: INFO
+        - if:
+            condition:
+              lambda: return !id(init_in_progress);
+            then:
+              - if:
+                  condition:
+                    lambda: return id(mww).is_running();
+                  then:
+                    - micro_wake_word.stop:
+              - voice_assistant.stop:
+              - delay: 500ms
+              - if:
+                  condition:
+                    lambda: return x == "micro_wake_word";
+                  then:
+                    - micro_wake_word.start:
+                  else:
+                    - voice_assistant.start_continuous:
+
+  # LED Brightness: Configurable brightness for LED ring
+  - platform: template
+    name: "LED Brightness"
+    id: led_brightness_select
+    options:
+      - "Off"
+      - "10%"
+      - "20%"
+      - "40%"
+      - "60%"
+      - "80%"
+      - "100%"
+    restore_value: true
+    initial_option: "20%"
+    entity_category: config
+    optimistic: true
+    on_value:
+      then:
+        - lambda: |-
+            if (x == "Off") { id(led_brightness_level) = 0.0f; }
+            else if (x == "10%") { id(led_brightness_level) = 0.10f; }
+            else if (x == "20%") { id(led_brightness_level) = 0.20f; }
+            else if (x == "40%") { id(led_brightness_level) = 0.40f; }
+            else if (x == "60%") { id(led_brightness_level) = 0.60f; }
+            else if (x == "80%") { id(led_brightness_level) = 0.80f; }
+            else if (x == "100%") { id(led_brightness_level) = 1.0f; }
+        - if:
+            condition:
+              lambda: return !id(init_in_progress);
+            then:
+              - script.execute: control_leds
+
 voice_assistant:
   id: va
   microphone:
@@ -1810,17 +1890,26 @@ voice_assistant:
     channels: 0
   media_player: external_media_player
   micro_wake_word: mww
-  use_wake_word: false
+  # openWakeWord support: must be true for server-side streaming wake word detection
+  use_wake_word: true
   noise_suppression_level: 0
   auto_gain: 0 dbfs
   volume_multiplier: 1
   on_client_connected:
     - lambda: id(init_in_progress) = false;
-    - micro_wake_word.start:
-    - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
     - script.execute: control_leds
+    # openWakeWord: Start the selected wake word engine
+    - if:
+        condition:
+          lambda: return id(wake_word_engine) == "micro_wake_word";
+        then:
+          - micro_wake_word.start:
+        else:
+          - voice_assistant.start_continuous:
+    - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
   on_client_disconnected:
     - voice_assistant.stop:
+    - micro_wake_word.stop:
     - lambda: id(voice_assistant_phase) = ${voice_assist_not_ready_phase_id};
     - script.execute: control_leds
   on_error:
@@ -1908,6 +1997,20 @@ voice_assistant:
     - script.execute: control_leds
   on_timer_tick:
     - script.execute: control_leds
+  # openWakeWord: Reset phase after TTS ends
+  on_tts_end:
+    - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
+    - script.execute: control_leds
+  # openWakeWord: Play wake sound when streaming detection triggers
+  on_wake_word_detected:
+    - if:
+        condition:
+          switch.is_on: wake_sound
+        then:
+          - script.execute:
+              id: play_sound
+              priority: false
+              sound_file: "wake_word_triggered_sound"
 
 button:
   - platform: factory_reset
